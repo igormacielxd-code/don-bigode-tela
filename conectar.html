@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Conectar Spotify · Don Bigode</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b2346; color: #f4f1b8;
+         font: 17px/1.5 Roboto, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 520px; padding: 32px; text-align: center; }
+  h1 { font-size: 28px; margin: 0 0 12px; }
+  p { color: rgba(244,241,184,.75); }
+  button { font: inherit; font-weight: 600; padding: 14px 28px; border: 0; border-radius: 999px; background: #c9a74a; color: #0b2346; cursor: pointer; }
+  .ok { color: #9fe0a8; }
+  .err { color: #ffb4a8; }
+  #token { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Conectar o Spotify</h1>
+  <p id="msg">Entre com a conta Spotify da barbearia para a TV mostrar a música que está tocando.</p>
+  <button id="go" hidden>Conectar Spotify</button>
+  <code id="token"></code>
+</main>
+<script>
+{
+  const CLIENT_ID = '205fb1bef2934457a49bf430f232ba6d';
+  const REDIRECT = 'https://igormacielxd-code.github.io/don-bigode-tela/conectar.html';
+  const SCOPES = 'user-read-currently-playing user-read-playback-state';
+  const msg = document.getElementById('msg');
+  const go = document.getElementById('go');
+
+  const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  async function start() {
+    const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    localStorage.setItem('pkce_v', v);
+    const ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+    const q = new URLSearchParams({ client_id: CLIENT_ID, response_type: 'code', redirect_uri: REDIRECT,
+      code_challenge_method: 'S256', code_challenge: ch, scope: SCOPES });
+    location.href = 'https://accounts.spotify.com/authorize?' + q;
+  }
+
+  async function finish(code) {
+    msg.textContent = 'Conectando…';
+    const body = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT,
+      client_id: CLIENT_ID, code_verifier: localStorage.getItem('pkce_v') || '' });
+    const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    const j = await r.json();
+    localStorage.removeItem('pkce_v');
+    history.replaceState(null, '', location.pathname);
+    if (!j.refresh_token) throw new Error(j.error_description || j.error || 'sem token');
+    document.getElementById('token').textContent = j.refresh_token;
+    msg.className = 'ok';
+    msg.textContent = 'Spotify conectado! Pode avisar no chat que terminou.';
+  }
+
+  const p = new URLSearchParams(location.search);
+  if (p.get('code')) {
+    finish(p.get('code')).catch(e => { msg.className = 'err'; msg.textContent = 'Não deu certo: ' + e.message; go.hidden = false; });
+  } else {
+    if (p.get('error')) { msg.className = 'err'; msg.textContent = 'O Spotify não autorizou (' + p.get('error') + '). Tente de novo.'; }
+    go.hidden = false;
+  }
+  go.addEventListener('click', start);
+}
+</script>
+</body>
+</html>

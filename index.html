@@ -2407,11 +2407,6 @@ var qrcode = function() {
 }));
 
 </script>
-<script id="spotify-config">
-// Preenchido pelo script de conexao do Spotify.
-window.SPOTIFY = { clientId: '', refreshToken: '' };
-
-</script>
 <script>
   var BOOKING_URL = 'https://nexcutbarber.com/barbearia/don-bigode-barbearia';
 
@@ -2440,7 +2435,15 @@ window.SPOTIFY = { clientId: '', refreshToken: '' };
   }, 120000);
 
   // Spotify: "Tocando agora"
-  var S = window.SPOTIFY || {};
+  var S = { clientId: '205fb1bef2934457a49bf430f232ba6d' };
+  // O acesso chega uma vez pelo endereço (#rt=...), fica guardado só nesta TV e sai da barra de endereço.
+  (function () {
+    var m = location.hash.match(/^#rt=(.+)$/);
+    if (m) {
+      try { localStorage.setItem('sp_rt', decodeURIComponent(m[1])); } catch (e) {}
+      history.replaceState(null, '', location.pathname);
+    }
+  })();
   var accessToken = null, tokenExp = 0, track = null, lastSync = 0;
   var els = {
     card: document.getElementById('npCard'), np: document.getElementById('np'), idle: document.getElementById('idle'),
@@ -2449,7 +2452,7 @@ window.SPOTIFY = { clientId: '', refreshToken: '' };
   };
 
   function refreshToken() {
-    var rt = localStorage.getItem('sp_rt') || S.refreshToken;
+    var rt = localStorage.getItem('sp_rt');
     var body = 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(rt) + '&client_id=' + encodeURIComponent(S.clientId);
     return fetch('https://accounts.spotify.com/api/token', {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body
@@ -2464,7 +2467,8 @@ window.SPOTIFY = { clientId: '', refreshToken: '' };
   function showIdle() { els.np.hidden = true; els.idle.hidden = false; els.card.classList.add('paused'); track = null; }
 
   function poll() {
-    if (!S.clientId || !(S.refreshToken || localStorage.getItem('sp_rt'))) { showIdle(); return; }
+    var has = false; try { has = !!localStorage.getItem('sp_rt'); } catch (e) {}
+    if (!has) { showIdle(); return; }
     var go = (!accessToken || Date.now() > tokenExp) ? refreshToken() : Promise.resolve();
     go.then(function () {
       return fetch('https://api.spotify.com/v1/me/player/currently-playing?additional_types=episode', {
