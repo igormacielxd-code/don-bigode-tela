@@ -2488,8 +2488,8 @@ var qrcode = function() {
   var SEG_PRODUTO = 9;   // cada produto
 
   var SERVICOS = [
-    { nome:'Sobrancelha', lado:'<small>a partir de</small> R$ 15', mais:'Na navalha R$ 15. Na cera R$ 25.', midia:'midia/sobrancelha-2.mp4' },
-    { nome:'Pezinho', lado:'R$ 15', mais:'Contorno limpo em 15 minutos.', midia:'midia/pezinho.mp4' },
+    { nome:'Sobrancelha', lado:'<small>a partir de</small> R$ 15', mais:'Na navalha R$ 15. Na cera R$ 25.', midia:'midia/sobrancelha-3.mp4' },
+    { nome:'Pezinho', lado:'R$ 15', mais:'Contorno limpo em 15 minutos.', midia:'midia/pezinho-2.mp4' },
     { nome:'Limpeza facial', lado:'R$ 50', mais:'30 minutos. Junto com o corte, tudo por R$ 80.', midia:'midia/limpeza.jpg' },
     { nome:'Cone hindu', lado:'R$ 80', mais:'15 minutos de relaxamento.' },
     { nome:'Hidratação capilar', lado:'R$ 65 <small>com corte</small>', mais:'Corte e hidratação no mesmo horário.' }
@@ -2524,12 +2524,29 @@ var qrcode = function() {
       else p.itens.forEach(function (it, k) { passos.push({ n:n, k:k, seg:p.seg, midia:it.midia }); });
     });
 
+    // baixa os vídeos inteiros antes de usar, para não esperar a internet na hora de tocar
+    var baixados = {};
+    passos.forEach(function (p) {
+      if (!/\.mp4$/.test(p.midia || '') || !window.fetch) return;
+      fetch(p.midia).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { baixados[p.midia] = URL.createObjectURL(b); }).catch(function () {});
+    });
+    // vigia: se o vídeo da tela ficar parado, dá a partida de novo
+    function vigiar(m) {
+      var p = -1, parado = 0, vezes = 0, h = setInterval(function () {
+        if (!m.parentNode || !m.classList.contains('on')) { clearInterval(h); return; }
+        if (m.currentTime !== p) { p = m.currentTime; parado = 0; return; }
+        if (++parado < 3) return;
+        parado = 0; vezes++;
+        if (vezes % 2 === 0) { m.load(); p = -1; }
+        var pr = m.play(); if (pr) pr.catch(function () {});
+      }, 300);
+    }
     // só a mídia atual e a próxima ficam na memória da TV
     function criar(passo) {
       var v = /\.mp4$/.test(passo.midia || ''), m = document.createElement(v ? 'video' : 'img');
       if (v) { m.muted = true; m.loop = true; m.setAttribute('playsinline', ''); m.preload = 'auto'; m.poster = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; } // capa vazia: sem ela a TV mostra um icone cinza de play
       if (!passo.midia) m.className = 'marca';
-      m.src = passo.midia || document.querySelector('.top .logo').src;
+      m.src = baixados[passo.midia] || passo.midia || document.querySelector('.top .logo').src;
       media.appendChild(m); m.offsetWidth;
       return { passo:passo, m:m };
     }
@@ -2556,7 +2573,7 @@ var qrcode = function() {
         if (passo.n !== parteAtual) { montarLista(PARTES[passo.n]); parteAtual = passo.n; }
         linhas.forEach(function (d, k) { d.classList.toggle('on', k === passo.k); });
         atual.m.classList.add('on');
-        if (atual.m.play) { var pr = atual.m.play(); if (pr) pr.catch(function () {}); }
+        if (atual.m.play) { var pr = atual.m.play(); if (pr) pr.catch(function () {}); vigiar(atual.m); }
         if (velha) velha.m.classList.remove('on');
       }
       if (corta) { // troca tudo enquanto a cortina cobre a tela
