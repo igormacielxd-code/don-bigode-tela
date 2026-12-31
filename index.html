@@ -151,6 +151,36 @@
 
   /* item sem foto: a marca fica centralizada dentro da moldura */
   .stage:not(.home) .media .marca { padding:calc(4 * var(--u)); }
+
+  /* tela inicial: marca no centro com sombra, fotos da barbearia se alternando no fundo e barra embaixo */
+  .stage { z-index:0; }
+  .fundo { position:fixed; inset:0; z-index:-1; overflow:hidden; visibility:hidden; }
+  .stage.home ~ .fundo { visibility:visible; }
+  /* a foto da bancada fica de reserva; o vídeo aparece por cima quando começa a andar */
+  .fundo i { position:absolute; inset:0; background:center/cover no-repeat; }
+  .fundo video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity 1.2s ease; }
+  .fundo video.on { opacity:1; }
+  .stage:not(.home) ~ .fundo i { animation:none; }
+  .fundo::after { content:""; position:absolute; inset:0; background:radial-gradient(ellipse 42% 48% at 50% 37.5%, rgba(6,22,45,.85) 0, rgba(6,22,45,.6) 55%, rgba(6,22,45,.12) 100%); }
+  .stage.home { display:block; padding:0; }
+  .stage.home::before { content:""; position:absolute; z-index:-1; left:calc(-6 * var(--u)); right:calc(-6 * var(--u)); bottom:calc(-4 * var(--u)); height:calc(29 * var(--u)); background:rgba(6,22,45,.9); border-top:calc(.28 * var(--u)) solid var(--gold); }
+  .stage.home .media { position:absolute; left:calc(48.4 * var(--u)); top:calc(8.5 * var(--u)); width:calc(81 * var(--u)); height:calc(58 * var(--u)); overflow:visible; }
+  .stage.home .media .marca { filter:drop-shadow(0 calc(1.3 * var(--u)) calc(3.1 * var(--u)) rgba(0,0,0,.75)); }
+  .stage.home .side { position:absolute; left:calc(10.2 * var(--u)); right:calc(10.2 * var(--u)); bottom:0; height:calc(25 * var(--u)); display:grid; grid-template-columns:calc(37 * var(--u)) 1fr calc(44.5 * var(--u)); align-items:center; justify-content:stretch; }
+  .stage.home .time { font-size:calc(12 * var(--u)); }
+  .stage.home .date { margin-top:calc(2.4 * var(--u)); }
+  .stage.home #npCard, .stage.home .book { height:calc(13.9 * var(--u)); border-left:calc(.19 * var(--u)) solid rgba(201,167,74,.45); padding-left:calc(5.2 * var(--u)); min-width:0; }
+  .stage.home #npCard { padding-right:calc(4 * var(--u)); }
+  .stage.home .np { grid-template-columns:calc(13.9 * var(--u)) 1fr; }
+  .stage.home .cover, .stage.home .qr { width:calc(13.9 * var(--u)); height:calc(13.9 * var(--u)); flex:none; }
+  .stage.home .now, .stage.home .artist, .stage.home .cta .rot { font-size:calc(2.5 * var(--u)); }
+  .stage.home .track, .stage.home .cta, .stage.home .idle { font-size:calc(3.5 * var(--u)); }
+  .stage.home .track { margin:calc(.5 * var(--u)) 0 calc(.3 * var(--u)); }
+  .stage.home .idle { white-space:nowrap; }
+  .stage.home .book { justify-content:flex-start; gap:calc(3 * var(--u)); }
+  .stage.home .book .qr { order:-1; }
+  .cta .rot { display:none; }
+  .stage.home .cta .rot { display:block; color:var(--gold); margin-bottom:calc(1 * var(--u)); }
 </style>
 </head>
 <body>
@@ -175,10 +205,12 @@
         </div>
         <div class="idle" id="idle">Bem-vindo à Don Bigode.<br>Relaxa que a casa é sua.</div>
       </div>
-      <div class="book"><div class="cta"><span>Agende</span><span>pelo celular</span></div><div class="qr" id="qr"></div></div>
+      <div class="book"><div class="cta"><span class="rot">Agendamento</span><span>Agende</span><span>pelo celular</span></div><div class="qr" id="qr"></div></div>
     </div>
   </section>
 </main>
+<!-- fotos do fundo da tela inicial: já estão com o tom azul -->
+<div class="fundo"><i style="background-image:url(midia/fundo-bancada.jpg)"></i><video id="fundoVideo" muted loop playsinline></video></div>
 <div class="cortina" id="cortina"><i><img id="cortinaLogo" alt=""></i></div>
 
 <script>
@@ -2725,6 +2757,31 @@ var qrcode = function() {
     window.addEventListener('resize', alinhar);
     if (document.fonts) { var fontes = function () { acertarRelogio(true); alinhar(); }; document.fonts.ready.then(fontes); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fontes); }
     alinhar();
+  })();
+</script>
+<script>
+  // vídeo de fundo da tela inicial: só roda (e só ocupa memória) enquanto ela está na tela
+  (function () {
+    var v = document.getElementById('fundoVideo'), stage = document.getElementById('stage'), arq = 'midia/fundo-video.mp4', url = arq, ligado = false, p = -1, parado = 0;
+    v.muted = true;
+    if (window.fetch) fetch(arq).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { url = URL.createObjectURL(b); }).catch(function () {});
+    function tocar() { var pr = v.play(); if (pr) pr.catch(function () {}); }
+    function ver() {
+      var h = stage.classList.contains('home');
+      if (h === ligado) return;
+      ligado = h; p = -1; parado = 0;
+      if (h) { v.src = url; tocar(); }
+      else { v.classList.remove('on'); v.pause(); v.removeAttribute('src'); v.load(); }
+    }
+    setInterval(function () {
+      if (!ligado) return;
+      if (v.currentTime !== p) { if (p > 0) v.classList.add('on'); p = v.currentTime; parado = 0; return; }
+      if (++parado % 5) return;
+      if (parado >= 10) { v.classList.remove('on'); v.src = url; } // travou de vez: mostra a foto e recarrega
+      tocar();
+    }, 300);
+    new MutationObserver(ver).observe(stage, { attributes:true, attributeFilter:['class'] });
+    ver();
   })();
 </script>
 </body>
